@@ -1,7 +1,33 @@
+// Public Firebase web key: same value as in public/app.js.
+const firebaseApiKey = "AIzaSyBJ1oWQWGPCHlxtVrTF7_jUJ-tNw1cSRos";
+
+async function isSignedIn(authorization = "") {
+  const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!token) return false;
+  const response = await fetch(
+    "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + firebaseApiKey,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idToken: token })
+    }
+  );
+  return response.ok;
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ error: "Method not allowed." });
+  }
+
+  try {
+    if (!(await isSignedIn(req.headers.authorization))) {
+      return res.status(401).json({ error: "Please sign in again." });
+    }
+  } catch (error) {
+    console.error("Sign-in check failed:", error);
+    return res.status(502).json({ error: "Couldn't check your sign-in. Please try again." });
   }
 
   const apiKey = process.env.GEMINI_API_KEY;

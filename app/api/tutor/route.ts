@@ -1,6 +1,6 @@
 export const runtime = "nodejs";
 
-const firebaseApiKey = "AIzaSyBJ1oWQWGPCHlxtVrTF7_jUJ-Nw1cSRos";
+const firebaseApiKey = "AIzaSyBJ1oWQWGPCHlxtVrTF7_jUJ-tNw1cSRos";
 
 export async function POST(request: Request) {
   try {
