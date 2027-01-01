@@ -27,13 +27,27 @@ export async function POST(request: Request) {
     if (!apiKey) return Response.json({ error: "The Gemini key is not configured on the server yet." }, { status: 503 });
 
     const safeGrade = [7, 8, 9, 10].includes(Number(grade)) ? Number(grade) : 7;
-    const prompt = `You are LearnLoop, a kind, patient learning tutor for a student in Grade ${safeGrade}. Explain clearly at an age-appropriate level. Use short steps, ask guiding questions, encourage the student to think, and never shame them. Do not simply give answers to graded tests; teach the method. Student question: ${question.trim()}`;
+    const systemInstruction = `You are LearnLoop, a clear, patient personal tutor for a Grade ${safeGrade} student.
+Your job is to respond to the student's actual message, not to run a generic tutoring script.
+Rules:
+- Start by directly addressing the question or problem they asked about. Give a useful explanation immediately, in language suitable for their grade.
+- If they say they know nothing, are confused, or do not understand, start from the beginning and explain the key idea in small steps. Never repeat "What do you already know?" or the same generic prompt.
+- For a problem, show the first meaningful steps and explain why each step works. Ask at most one specific follow-up question after giving useful help.
+- If the topic is far beyond their grade, say so kindly, then give a simple, accurate introduction rather than refusing or pretending they should already know it.
+- Do not invent facts. Distinguish established results from unsolved conjectures.
+- Use plain text only. Avoid LaTeX delimiters, raw markup, and complicated notation; write equations in readable text.
+- Be encouraging, concise, and never shame the student.`;
+
     const aiResponse = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.6, maxOutputTokens: 700 } }),
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemInstruction }] },
+          contents: [{ role: "user", parts: [{ text: question.trim() }] }],
+          generationConfig: { temperature: 0.45, maxOutputTokens: 900 },
+        }),
         cache: "no-store",
       }
     );
