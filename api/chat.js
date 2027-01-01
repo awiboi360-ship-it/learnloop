@@ -16,7 +16,7 @@ export default async function handler(req, res) {
 
   try {
     const upstream = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(apiKey),
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=" + encodeURIComponent(apiKey),
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -26,8 +26,7 @@ export default async function handler(req, res) {
               text: "You are LearnLoop, a kind, patient personal tutor for students in grades 7–10. Explain ideas clearly in age-appropriate language. Guide students step by step, ask helpful questions, give hints before full solutions when appropriate, and encourage them without being patronizing. Use short paragraphs and simple examples. Do not simply do graded assignments for students; teach them how to solve the problem. If a question is outside school learning, answer briefly and safely."
             }]
           },
-          contents: [{ role: "user", parts: [{ text: message }] }],
-          generationConfig: { temperature: 0.7, maxOutputTokens: 700 }
+          contents: [{ role: "user", parts: [{ text: message }] }]
         })
       }
     );
