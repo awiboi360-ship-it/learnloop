@@ -1,7 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import {
   getAuth, onAuthStateChanged, createUserWithEmailAndPassword,
-  signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider,
+  signInWithEmailAndPassword, signInWithRedirect, getRedirectResult, GoogleAuthProvider,
   sendPasswordResetEmail, signOut, updateProfile
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import {
@@ -9,7 +9,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyBJ1oWQWGPCHlxtVrTF7_jUJ-Nw1cSRos",
+  apiKey: "AIzaSyBJ1oWQWGPCHlxtVrTF7_jUJ-tNw1cSRos",
   authDomain: "learnloop-7dee5.firebaseapp.com",
   projectId: "learnloop-7dee5",
   storageBucket: "learnloop-7dee5.firebasestorage.app",
@@ -119,16 +119,17 @@ authForm.addEventListener("submit",async e=>{
   }finally{authSubmit.disabled=false;}
 });
 document.querySelector("#googleSignIn").addEventListener("click",async()=>{
-  showMessage("Opening Google sign-in…");
-  try{
-    const credential = await signInWithPopup(auth,googleProvider);
-    const existing = await getDoc(doc(db, "students", credential.user.uid));
-    if (!existing.exists() || !existing.data().grade) {
-      document.querySelector("#profileSetup").hidden = false;
-      document.querySelector(".shell").hidden = true;
-    }
+  showMessage("Redirecting to Google securely…");
+  try {
+    await signInWithRedirect(auth, googleProvider);
+  } catch (error) {
+    const messages = {
+      "auth/unauthorized-domain": "This LearnLoop domain is not authorized in Firebase. Add it under Authentication → Settings → Authorized domains.",
+      "auth/operation-not-allowed": "Google sign-in is not enabled in Firebase Authentication → Sign-in method.",
+      "auth/network-request-failed": "A network error interrupted sign-in. Check your connection and try again."
+    };
+    showMessage(messages[error.code] || "Google sign-in could not start. " + error.message, true);
   }
-  catch(error){showMessage(error.code==="auth/unauthorized-domain"?"Add this website's domain under Firebase Authentication → Settings → Authorized domains.":error.message,true);}
 });
 document.querySelector("#logout").addEventListener("click",()=>signOut(auth));
 
@@ -173,6 +174,15 @@ document.addEventListener("submit", async e=>{
 });
 document.querySelector("#menu").addEventListener("click",()=>document.querySelector(".sidebar").classList.toggle("open"));
 go("overview");
+
+getRedirectResult(auth).catch(error => {
+  const messages = {
+    "auth/unauthorized-domain": "This LearnLoop domain is not authorized in Firebase. Add it under Authentication → Settings → Authorized domains.",
+    "auth/operation-not-allowed": "Google sign-in is not enabled in Firebase Authentication → Sign-in method.",
+    "auth/account-exists-with-different-credential": "An account already exists with this email. Sign in using its original method, then link Google from account settings."
+  };
+  showMessage(messages[error.code] || "Google sign-in did not finish. " + error.message, true);
+});
 
 onAuthStateChanged(auth, async user=>{
   currentUser=user;
