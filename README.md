@@ -1,9 +1,10 @@
 # LearnLoop
 
-An AI tutor for grades 7–10 with three screens: Tutor, Practice and History.
+An AI tutor for grades 7–10 with four screens: Curriculum, Tutor, Practice and History.
 
 - `public/` is the whole website: plain HTML, CSS and JavaScript, with no build step.
-- `api/chat.js` is the tutor API. It requires a signed-in student and calls Gemini.
+- `public/curriculum.js` is the course outline for grades 7–10, based on the Michigan Academic Standards.
+- `api/chat.js` (tutor) and `api/questions.js` (practice questions) require a signed-in student and call Gemini.
 - `firestore.rules` limits each student to their own profile and history.
 
 ## Deploy

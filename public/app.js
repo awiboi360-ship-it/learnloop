@@ -1,5 +1,5 @@
 import { firebaseConfig } from "./firebase-config.js";
-import { questions } from "./questions.js";
+import { curriculum, findUnit } from "./curriculum.js";
 
 const $ = selector => document.querySelector(selector);
 const SDK = "https://www.gstatic.com/firebasejs/11.10.0/firebase-";
@@ -23,7 +23,8 @@ const db = storeSdk.getFirestore(firebase);
 let user = null, grade = 7, subject = "Mathematics", signingUp = false;
 let turns = [];      // the current conversation, sent with each question
 let chatId = 0;      // changes on reset, so late replies are dropped
-let questionIndex = 0;
+let unitId = "";       // the unit chosen from the curriculum
+let quiz = [], questionIndex = 0, score = 0, answered = false, quizId = 0;
 
 const authErrors = {
   "auth/email-already-in-use": "An account with this email already exists. Try signing in.",
@@ -63,8 +64,8 @@ async function saveProfile(account, name, chosenGrade) {
 function enter(profile) {
   grade = profile.grade;
   $("#studentName").textContent = (profile.displayName || "Student") + " · Grade " + grade;
-  resetChat();
-  showTab("tutor");
+  setSubject(subject);
+  showTab("curriculum");
   showScreen("app");
 }
 
@@ -145,7 +146,7 @@ authSdk.onAuthStateChanged(auth, async account => {
 
 // ---- Tabs and subjects ----
 function showTab(name) {
-  for (const id of ["tutor", "practice", "history"]) $("#" + id).hidden = id !== name;
+  for (const id of ["curriculum", "tutor", "practice", "history"]) $("#" + id).hidden = id !== name;
   document.querySelectorAll(".tab").forEach(tab => tab.setAttribute("aria-current", tab.dataset.tab === name));
   $("#subjects").hidden = name === "history";
   if (name === "history") loadHistory();
@@ -155,14 +156,56 @@ document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", (
 function setSubject(name) {
   subject = name;
   document.querySelectorAll("[data-subject]").forEach(button => button.setAttribute("aria-pressed", button.dataset.subject === name));
-  questionIndex = 0;
-  showQuestion();
+  showCurriculum();
+  setUnit(curriculum[subject][grade].units[0].id);
+  resetChat();
 }
 document.querySelectorAll("[data-subject]").forEach(button => button.addEventListener("click", () => {
-  if (button.dataset.subject === subject) return;
-  setSubject(button.dataset.subject);
-  resetChat();
+  if (button.dataset.subject !== subject) setSubject(button.dataset.subject);
 }));
+
+// ---- Curriculum ----
+function element(tag, text, className = "") {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  node.className = className;
+  return node;
+}
+function linkButton(text, onClick) {
+  const button = element("button", text, "auth-link");
+  button.type = "button";
+  button.addEventListener("click", onClick);
+  return button;
+}
+function showCurriculum() {
+  const course = curriculum[subject][grade];
+  $("#courseName").textContent = course.name;
+  $("#units").replaceChildren(...course.units.map(unit => {
+    const item = element("li", "");
+    const actions = element("div", "", "unit-actions");
+    actions.append(
+      linkButton("Practice", () => { setUnit(unit.id); showTab("practice"); writeQuestions(); }),
+      linkButton("Learn with the tutor", () => {
+        setUnit(unit.id);
+        resetChat();
+        showTab("tutor");
+        $("#question").value = "Teach me the unit on " + unit.title.toLowerCase() + ". Start with the first idea.";
+        $("#question").focus();
+      })
+    );
+    item.append(element("strong", unit.title), element("p", unit.topics), element("small", unit.standards, "muted"), actions);
+    return item;
+  }));
+  $("#unit").replaceChildren(...course.units.map(unit => new Option(unit.title, unit.id)));
+}
+
+function setUnit(id) {
+  if (id !== unitId) clearQuiz();
+  unitId = id;
+  $("#unit").value = id;
+  $("#topic").textContent = "Unit: " + findUnit(subject, grade, id).title;
+}
+$("#unit").addEventListener("change", () => { setUnit($("#unit").value); resetChat(); });
 
 // ---- Tutor ----
 function bubble(text, who = "tutor") {
@@ -198,7 +241,7 @@ $("#ask").addEventListener("submit", async event => {
     const response = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + await account.getIdToken() },
-      body: JSON.stringify({ message: question, history: turns.slice(-10), grade, subject })
+      body: JSON.stringify({ message: question, history: turns.slice(-10), grade, subject, unit: unitId })
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);
@@ -225,16 +268,57 @@ $("#ask").addEventListener("submit", async event => {
 });
 
 // ---- Practice ----
+function clearQuiz() {
+  quizId++;
+  quiz = [];
+  $("#quiz").hidden = true;
+  $("#status").textContent = "";
+  $("#generate").disabled = false;
+}
+
+async function writeQuestions() {
+  if (!user || $("#generate").disabled) return;
+  clearQuiz();
+  const thisQuiz = quizId;
+  $("#generate").disabled = true;
+  $("#status").textContent = "Writing your questions…";
+  try {
+    const response = await fetch("/api/questions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + await user.getIdToken() },
+      body: JSON.stringify({ grade, subject, unit: unitId })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error);
+    if (thisQuiz !== quizId) return;
+    quiz = data.questions;
+    questionIndex = score = 0;
+    $("#status").textContent = "";
+    showQuestion();
+  } catch (error) {
+    if (thisQuiz !== quizId) return;
+    $("#status").textContent = error.message || "Couldn't write questions. Please try again.";
+  }
+  $("#generate").disabled = false;
+}
+$("#generate").addEventListener("click", writeQuestions);
+
 function showQuestion() {
-  const list = questions[subject], item = list[questionIndex];
-  $("#count").textContent = subject + " · Question " + (questionIndex + 1) + " of " + list.length;
-  $("#prompt").textContent = item.q;
+  const item = quiz[questionIndex];
+  answered = false;
+  $("#quiz").hidden = false;
+  $("#count").textContent = "Question " + (questionIndex + 1) + " of " + quiz.length;
+  $("#prompt").textContent = item.question;
   $("#feedback").hidden = true;
+  $("#next").textContent = questionIndex + 1 < quiz.length ? "Next question" : "See score";
   $("#options").replaceChildren(...item.options.map((text, index) => {
-    const button = document.createElement("button");
-    button.className = "option";
-    button.textContent = text;
-    button.addEventListener("click", () => feedback(index === item.answer ? "Correct. " + item.why : "Not quite. " + item.hint));
+    const button = element("button", text, "option");
+    button.addEventListener("click", () => {
+      const right = index === item.answer;
+      if (!answered && right) score++;   // only a first try counts
+      answered = true;
+      feedback(right ? "Correct. " + item.explanation : "Not quite. " + item.hint);
+    });
     return button;
   }));
 }
@@ -242,15 +326,20 @@ function feedback(text) {
   $("#feedback").textContent = text;
   $("#feedback").hidden = false;
 }
-$("#hint").addEventListener("click", () => feedback(questions[subject][questionIndex].hint));
+$("#hint").addEventListener("click", () => feedback(quiz[questionIndex].hint));
 $("#next").addEventListener("click", () => {
-  questionIndex = (questionIndex + 1) % questions[subject].length;
-  showQuestion();
+  if (questionIndex + 1 < quiz.length) {
+    questionIndex++;
+    return showQuestion();
+  }
+  const result = "You got " + score + " of " + quiz.length + " right on the first try.";
+  clearQuiz();
+  $("#status").textContent = result;
 });
 $("#askTutor").addEventListener("click", () => {
-  const item = questions[subject][questionIndex];
+  const item = quiz[questionIndex];
   showTab("tutor");
-  $("#question").value = "Help me understand this question: " + item.q + " Choices: " + item.options.join("; ");
+  $("#question").value = "Help me understand this question: " + item.question + " Choices: " + item.options.join("; ");
   $("#question").focus();
 });
 

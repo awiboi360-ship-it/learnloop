@@ -49,3 +49,9 @@ details{border-top:1px solid var(--line);padding:12px 0}
 details:first-child{border-top:0}
 summary{cursor:pointer;font-weight:600;overflow-wrap:anywhere}
 details p{white-space:pre-wrap;overflow-wrap:anywhere}
+#units{padding-left:20px;margin:0}
+#units li{border-top:1px solid var(--line);padding:14px 0}
+#units p{margin:2px 0}
+.unit-actions{display:flex;gap:16px}
+.unit-actions .auth-link{margin:6px 0 0;padding:4px 0}
+#topic{margin:0;padding:12px 18px 0}
