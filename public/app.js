@@ -9,7 +9,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyBJ1oWQWGPCHlxtVrTF7_jUJ-Nw1cSRos",
+  apiKey: "AIzaSyBJ1oWQWGPCHlxtVrTF7_jJU-tNw1cSRos",
   authDomain: "learnloop-7dee5.firebaseapp.com",
   projectId: "learnloop-7dee5",
   storageBucket: "learnloop-7dee5.firebasestorage.app",
