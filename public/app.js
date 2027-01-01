@@ -26,6 +26,7 @@ const authMessage = document.querySelector("#authMessage");
 const nameField = document.querySelector("#nameField");
 const nameInput = document.querySelector("#displayName");
 const gradeInput = document.querySelector("#grade");
+const gradeField = document.querySelector("#gradeField");
 const emailInput = document.querySelector("#email");
 const passwordInput = document.querySelector("#password");
 let authMode = "login";
@@ -41,6 +42,7 @@ function setMode(mode) {
   authTitle.textContent = signup ? "Create your student account" : "Welcome back";
   authSubmit.textContent = signup ? "Create account" : "Sign in";
   nameField.hidden = !signup;
+  gradeField.hidden = !signup;
   gradeInput.required = signup;
   nameInput.required = signup;
   document.querySelector("#modeSwitch").textContent = signup ? "Already have an account? Sign in" : "New to LearnLoop? Create an account";
