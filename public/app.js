@@ -163,11 +163,11 @@ document.addEventListener("submit", async e=>{
     input.value=""; chat.scrollTop=chat.scrollHeight;
     try {
       const token=await currentUser.getIdToken();
-      const response=await fetch("/api/tutor",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({question:q,grade:studentProfile?.grade||7})});
+      const response=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({message:q,grade:studentProfile?.grade||7})});
       const data=await response.json();
       if(!response.ok) throw new Error(data.error||"Tutor request failed.");
-      waiting.textContent=data.answer;
-      await addDoc(collection(db,"students",currentUser.uid,"sessions"),{question:q,answer:data.answer,createdAt:serverTimestamp()});
+      waiting.textContent=data.reply;
+      await addDoc(collection(db,"students",currentUser.uid,"sessions"),{question:q,answer:data.reply,createdAt:serverTimestamp()});
     } catch(error) { waiting.textContent="I couldn't reach your tutor just now. "+error.message; }
     finally {send.disabled=false;chat.scrollTop=chat.scrollHeight;}
   }
