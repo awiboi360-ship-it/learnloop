@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f1e8"><meta name="description" content="LearnLoop — a calmer way to learn, one step at a time.">
+  <title>LearnLoop — Your learning space</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#"><span class="mark">l</span> learnloop</a>
+      <div class="profile"><span class="avatar">S</span><div><b>Student space</b><small>Grades 7–10</small></div></div>
+      <p class="nav-label">YOUR SPACE</p>
+      <nav id="nav">
+        <button class="nav active" data-page="overview">⌂ <span>Overview</span></button>
+        <button class="nav" data-page="subjects">▤ <span>My learning</span></button>
+        <button class="nav" data-page="tutor">✳ <span>AI tutor</span></button>
+        <button class="nav" data-page="practice">✓ <span>Practice</span></button>
+        <button class="nav" data-page="progress">↗ <span>Progress</span></button>
+        <button class="nav" data-page="planner">▦ <span>Study planner</span></button>
+      </nav>
+      <div class="sidebar-note"><b>Small steps count.</b><p>You're building a learning habit, one session at a time.</p></div>
+      <small class="side-foot">A calmer way to learn</small>
+    </aside>
+    <main class="main">
+      <header class="topbar"><button class="menu" id="menu" aria-label="Toggle menu">☰</button><div>Learning space <span>/</span> <b id="crumb">Overview</b></div><span class="preview">● Preview build</span></header>
+      <div class="content">
+        <section class="heading"><div><p class="eyebrow">YOUR LEARNING SPACE</p><h1 id="heading">A little progress adds up.</h1><p id="subheading">Choose a subject, ask a question, or pick up where you left off.</p></div><button class="primary" data-go="tutor">Start a study session ↗</button></section>
+        <section id="view"></section>
+        <footer>LearnLoop <span>Learning takes the time it takes.</span><span>Preview build · 2027</span></footer>
+      </div>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body></html>
