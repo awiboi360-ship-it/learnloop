@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f5f1e8"><meta name="description" content="LearnLoop, a personal tutor for grades 7–10.">
+  <meta name="theme-color" content="#f5f5f3"><meta name="description" content="LearnLoop, a personal tutor for grades 7–10.">
   <title>LearnLoop</title><link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -56,7 +56,7 @@
 
       <section id="curriculum" class="panel">
         <h2 id="courseName"></h2>
-        <p class="muted">Based on the Michigan Academic Standards. Codes show which standards each unit covers.</p>
+        <p class="muted">Based on the Michigan Academic Standards</p>
         <ol id="units"></ol>
       </section>
 
@@ -71,8 +71,10 @@
       </section>
 
       <section id="practice" class="panel" hidden>
-        <label>Unit<select id="unit"></select></label>
-        <button id="generate" class="primary" type="button">Write 5 questions</button>
+        <div class="picker">
+          <label>Unit<select id="unit"></select></label>
+          <button id="generate" class="primary" type="button">Write 5 questions</button>
+        </div>
         <p id="status" class="muted" role="status"></p>
         <div id="quiz" hidden>
           <small id="count" class="muted"></small>

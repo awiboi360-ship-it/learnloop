@@ -171,29 +171,30 @@ function element(tag, text, className = "") {
   node.className = className;
   return node;
 }
-function linkButton(text, onClick) {
-  const button = element("button", text, "auth-link");
-  button.type = "button";
-  button.addEventListener("click", onClick);
-  return button;
-}
 function showCurriculum() {
   const course = curriculum[subject][grade];
   $("#courseName").textContent = course.name;
-  $("#units").replaceChildren(...course.units.map(unit => {
+  $("#units").replaceChildren(...course.units.map((unit, index) => {
     const item = element("li", "");
+    const details = document.createElement("details");
+    details.name = "unit";              // opening one unit closes the others
+    details.open = index === 0;
+    const body = element("div", "", "unit-body");
     const actions = element("div", "", "unit-actions");
-    actions.append(
-      linkButton("Practice", () => { setUnit(unit.id); showTab("practice"); writeQuestions(); }),
-      linkButton("Learn with the tutor", () => {
-        setUnit(unit.id);
-        resetChat();
-        showTab("tutor");
-        $("#question").value = "Teach me the unit on " + unit.title.toLowerCase() + ". Start with the first idea.";
-        $("#question").focus();
-      })
-    );
-    item.append(element("strong", unit.title), element("p", unit.topics), element("small", unit.standards, "muted"), actions);
+    const practice = element("button", "Practice", "primary");
+    practice.addEventListener("click", () => { setUnit(unit.id); showTab("practice"); writeQuestions(); });
+    const learn = element("button", "Learn with the tutor", "secondary");
+    learn.addEventListener("click", () => {
+      setUnit(unit.id);
+      resetChat();
+      showTab("tutor");
+      $("#question").value = "Teach me the unit on " + unit.title.toLowerCase() + ". Start with the first idea.";
+      $("#question").focus();
+    });
+    actions.append(practice, learn);
+    body.append(element("p", unit.topics), element("small", "Standards " + unit.standards, "muted"), actions);
+    details.append(element("summary", unit.title), body);
+    item.append(details);
     return item;
   }));
   $("#unit").replaceChildren(...course.units.map(unit => new Option(unit.title, unit.id)));
@@ -223,7 +224,7 @@ function resetChat() {
   $("#send").disabled = false;
   $("#question").value = "";
   $("#chat").replaceChildren();
-  bubble("Hi. What are you working on in " + subject + "?");
+  bubble("Ask about " + findUnit(subject, grade, unitId).title.toLowerCase() + ", or anything else in " + subject);
 }
 $("#newChat").addEventListener("click", resetChat);
 
