@@ -1,19 +1,16 @@
 # LearnLoop
 
-LearnLoop is a warm, student-friendly AI tutor dashboard concept for grades 7–10.
+An AI tutor for grades 7–10 with three screens: Tutor, Practice and History.
 
-## Deploy without installing Node.js
+- `public/` is the whole website: plain HTML, CSS and JavaScript, with no build step.
+- `api/chat.js` is the tutor API. It requires a signed-in student and calls Gemini.
+- `firestore.rules` limits each student to their own profile and history.
 
-1. Open [Vercel](https://vercel.com/new).
-2. Sign in with GitHub and import **awiboi360-ship-it/learnloop**.
-3. Keep the detected Next.js settings and choose Deploy.
+## Deploy
 
-## Development
+Import the repository into Vercel and set `GEMINI_API_KEY` under Settings > Environment Variables.
+In Firebase, enable Email/Password and Google sign-in, publish `firestore.rules`, and add your site's domain under Authentication > Settings > Authorized domains.
 
-Requires Node.js 20.9+:
-```bash
-npm install
-npm run dev
-```
+## Develop
 
-The current tutor is a front-end demonstration with sample responses. It does not yet call an AI model or save student accounts/progress. Do not enter private student information.
+Run `npx vercel dev`, with `GEMINI_API_KEY` in `.env.local`.
