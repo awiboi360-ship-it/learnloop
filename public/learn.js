@@ -20,6 +20,14 @@ function link(text, href, className = "") {
   return node;
 }
 
+export function square(level) {
+  const node = element("span", "", "square level" + level);
+  node.title = LEVELS[level];
+  node.setAttribute("role", "img");
+  node.setAttribute("aria-label", LEVELS[level]);
+  return node;
+}
+
 export function createLearn({ box, post, loadLevels, saveLevels, record, share, askTutor }) {
   let view = 0;                 // changes on every screen, so late replies are dropped
   let cache = new Map();        // lesson texts for this visit
@@ -29,13 +37,6 @@ export function createLearn({ box, post, loadLevels, saveLevels, record, share, 
   let open = null;              // the quiz on screen, kept while the student visits the tutor
   function reset() { open = null; view++; cache = new Map(); levels = {}; loadedKey = ""; box.replaceChildren(); }
 
-  function square(level) {
-    const node = element("span", "", "square level" + level);
-    node.title = LEVELS[level];
-    node.setAttribute("role", "img");
-    node.setAttribute("aria-label", LEVELS[level]);
-    return node;
-  }
   function legend() {
     const node = element("div", "", "legend");
     for (const level of [4, 3, 2, 1, 0]) {
@@ -147,7 +148,10 @@ export function createLearn({ box, post, loadLevels, saveLevels, record, share, 
     try {
       if (!cache.has(lesson.id)) cache.set(lesson.id, (await post("/api/lesson", { subject, grade, unit: unit.id, lesson: lesson.id })).text);
       if (thisView !== view) return;
-      body.textContent = cache.get(lesson.id);
+      // The three part names become real headings; everything stays plain text.
+      body.replaceChildren(...cache.get(lesson.id).split(/^\s*(The idea|Worked example|Watch out for)\s*:?[ \t]*$/m)
+        .map(part => part.trim()).filter(Boolean)
+        .map(part => /^(The idea|Worked example|Watch out for)$/.test(part) ? element("h2", part) : element("p", part)));
       share({ subject, grade: Number(grade), unit: unit.id, lesson: lesson.title, text: cache.get(lesson.id) });
     } catch (error) {
       if (thisView !== view) return;
@@ -211,7 +215,11 @@ export function createLearn({ box, post, loadLevels, saveLevels, record, share, 
         help.hidden = false;
         help.textContent = right ? "Ask the tutor about this" : "Ask the tutor why";
         choices[item.answer].classList.add("right");
-        if (!right) choices[picked].classList.add("wrong");
+        choices[item.answer].dataset.tag = right ? "Your answer · Correct" : "Correct answer";
+        if (!right) {
+          choices[picked].classList.add("wrong");
+          choices[picked].dataset.tag = "Your answer";
+        }
         note.textContent = (right ? "Correct. " : "Not quite. ") + item.explanation;
         note.hidden = false;
         hint.hidden = true;

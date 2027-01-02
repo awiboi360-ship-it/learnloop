@@ -1,7 +1,7 @@
 // Home, Progress and Planner. Every number comes from the student's own saved activity.
 import { curriculum, courseLessons } from "./curriculum.js";
 import { percent } from "./mastery.js";
-import { element } from "./learn.js";
+import { element, square } from "./learn.js";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -117,7 +117,14 @@ export function home(data, { grade, goal }) {
   actions.append(link(data.activity.length ? "Continue learning" : "Start learning", lessonHash(step), "primary"), link("Ask the tutor", "#/tutor", "secondary"));
   copy.append(element("p", "Your next step", "kicker"), element("h2", step.lesson.title), element("p", `${curriculum[step.subject][step.grade].name} · ${step.unit.title}`, "muted"), actions);
   const paper = element("div", "", "paper");
-  paper.append(element("small", "In this unit"), ...step.unit.lessons.slice(0, 5).map(lesson => element("p", lesson.title, lesson === step.lesson ? "current" : "")));
+  // Five lessons around the next one, each with its real mastery square.
+  const mastery = data.levels[step.subject + "-" + step.grade] || {};
+  const from = Math.max(0, Math.min(step.unit.lessons.indexOf(step.lesson) - 2, step.unit.lessons.length - 5));
+  paper.append(element("small", "In this unit"), ...step.unit.lessons.slice(from, from + 5).map(lesson => {
+    const line = element("p", "", lesson === step.lesson ? "current" : "");
+    line.append(square(mastery[lesson.id] || 0), element("span", lesson.title));
+    return line;
+  }));
   hero.append(copy, paper);
 
   const subjects = element("div", "", "subject-grid");
@@ -167,7 +174,7 @@ export function planner(data, { grade, goal }, setGoal) {
   for (let n = 1; n <= 7; n++) select.append(new Option(n === 1 ? "1 day a week" : n + " days a week", n));
   select.value = goal;
   select.addEventListener("change", () => setGoal(Number(select.value)));
-  const label = element("label", "Weekly goal");
+  const label = element("label", "Weekly goal", "goal");
   label.append(select);
 
   const studied = new Set(data.dates.map(dayKey));
@@ -192,5 +199,5 @@ export function planner(data, { grade, goal }, setGoal) {
     row.append(when, what);
     return row;
   }));
-  return [header("Study planner", `${days} of ${goal} study days done this week`), section("Your goal", label), section("This week", list)];
+  return [header("Study planner", `${days} of ${goal} study days done this week`), label, section("This week", list)];
 }
