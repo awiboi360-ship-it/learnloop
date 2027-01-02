@@ -47,7 +47,16 @@
         <a class="tab" data-tab="planner" href="#/planner"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM4 10h16M8 3v4M16 3v4"/></svg><span>Planner</span></a>
         <a class="tab" data-tab="history" href="#/history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v4h4M12 7v5l4 2"/></svg><span>History</span></a>
       </nav>
-      <div class="account"><span id="avatar" class="avatar" aria-hidden="true"></span><span id="studentName"></span><button id="logout" class="auth-link">Sign out</button></div>
+      <div class="account">
+        <button id="accountButton" class="account-button" type="button" aria-expanded="false" aria-controls="accountMenu">
+          <span id="avatar" class="avatar" aria-hidden="true"></span><span id="studentName"></span><span aria-hidden="true">▾</span>
+        </button>
+        <div id="accountMenu" class="menu" hidden>
+          <small id="accountEmail" class="muted"></small>
+          <a href="#/settings">Settings</a>
+          <button id="logout" type="button">Sign out</button>
+        </div>
+      </div>
     </header>
     <main class="content">
       <section id="home" class="page" hidden></section>
@@ -72,6 +81,27 @@
       </section>
 
       <section id="history" class="panel narrow" hidden></section>
+
+      <section id="settings" class="page" hidden>
+        <header class="page-head"><h1>Settings</h1></header>
+        <form id="settingsForm" class="card">
+          <h2>Profile</h2>
+          <label>Name<input id="settingsName" autocomplete="name" maxlength="60" required></label>
+          <label>Grade<select id="settingsGrade"><option value="7">Grade 7</option><option value="8">Grade 8</option><option value="9">Grade 9</option><option value="10">Grade 10</option></select></label>
+          <label>Weekly study goal<select id="settingsGoal"><option value="1">1 day a week</option><option value="2">2 days a week</option><option value="3">3 days a week</option><option value="4">4 days a week</option><option value="5">5 days a week</option><option value="6">6 days a week</option><option value="7">7 days a week</option></select></label>
+          <button class="primary">Save changes</button>
+          <p id="settingsMessage" class="auth-message" role="status"></p>
+        </form>
+        <section class="card">
+          <h2>Account</h2>
+          <p id="settingsEmail"></p>
+          <div id="passwordRow">
+            <button id="changePassword" class="secondary" type="button">Email me a password reset link</button>
+            <p id="passwordMessage" class="auth-message" role="status"></p>
+          </div>
+          <p id="googleNote" class="muted" hidden>You sign in with Google, so your password is managed by Google</p>
+        </section>
+      </section>
     </main>
   </div>
   <script type="module" src="app.js"></script>

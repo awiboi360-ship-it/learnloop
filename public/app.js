@@ -62,12 +62,17 @@ async function saveProfile(account, name, chosenGrade) {
   return profile;
 }
 
+function showAccount() {
+  $("#studentName").textContent = profileName + " · Grade " + grade;
+  $("#avatar").textContent = profileName.trim().charAt(0).toUpperCase();
+  $("#accountEmail").textContent = $("#settingsEmail").textContent = user?.email || "";
+}
+
 function enter(profile) {
   grade = profile.grade;
   profileName = profile.displayName || "Student";
   goal = profile.weeklyGoal || 4;
-  $("#avatar").textContent = profileName.trim().charAt(0).toUpperCase();
-  $("#studentName").textContent = (profile.displayName || "Student") + " · Grade " + grade;
+  showAccount();
   learn.reset();
   setTopic(subject, grade, curriculum[subject][grade].units[0].id);
   showScreen("app");
@@ -129,7 +134,71 @@ $("#profileForm").addEventListener("submit", async event => {
   catch { $("#profileMessage").textContent = "Couldn't save your profile. Please try again."; }
 });
 
+// ---- Account menu and settings ----
+function setMenu(open) {
+  $("#accountMenu").hidden = !open;
+  $("#accountButton").setAttribute("aria-expanded", open);
+}
+$("#accountButton").addEventListener("click", () => setMenu($("#accountMenu").hidden));
+document.addEventListener("click", event => { if (!event.target.closest(".account") || event.target.closest("#accountMenu a")) setMenu(false); });
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || $("#accountMenu").hidden) return;
+  setMenu(false);
+  $("#accountButton").focus();
+});
+
+function say(id, text, isError = false) {
+  $(id).textContent = text;
+  $(id).classList.toggle("error", isError);
+}
+function showSettings() {
+  $("#settingsName").value = profileName;
+  $("#settingsGrade").value = grade;
+  $("#settingsGoal").value = goal;
+  say("#settingsMessage", "");
+  say("#passwordMessage", "");
+  // Google-only accounts have no LearnLoop password to reset.
+  const hasPassword = user.providerData?.some(provider => provider.providerId === "password") ?? true;
+  $("#passwordRow").hidden = !hasPassword;
+  $("#googleNote").hidden = hasPassword;
+}
+$("#settingsForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const name = $("#settingsName").value.trim();
+  if (!name) return say("#settingsMessage", "Enter your name.", true);
+  const chosen = Number($("#settingsGrade").value), days = Number($("#settingsGoal").value);
+  const button = event.target.querySelector("button"), account = user;
+  button.disabled = true;
+  try {
+    await storeSdk.setDoc(storeSdk.doc(db, "students", account.uid), { displayName: name, grade: chosen, weeklyGoal: days, updatedAt: storeSdk.serverTimestamp() }, { merge: true });
+    try { await authSdk.updateProfile(account, { displayName: name }); } catch { /* the saved profile is what the site reads */ }
+    if (user !== account) return;
+    const gradeChanged = chosen !== grade;
+    profileName = name; grade = chosen; goal = days;
+    showAccount();
+    if (gradeChanged) {
+      learn.reset();
+      setTopic(subject, grade, curriculum[subject][grade].units[0].id);
+    }
+    for (const id of ["home", "progress", "planner"]) $("#" + id).replaceChildren();
+    say("#settingsMessage", "Saved");
+  } catch {
+    say("#settingsMessage", "Your changes couldn't be saved. Please try again.", true);
+  } finally {
+    button.disabled = false;
+  }
+});
+$("#changePassword").addEventListener("click", async () => {
+  try {
+    await authSdk.sendPasswordResetEmail(auth, user.email);
+    say("#passwordMessage", "Reset link sent to " + user.email);
+  } catch (error) {
+    say("#passwordMessage", authErrors[error.code] || "The email couldn't be sent. Please try again.", true);
+  }
+});
+
 $("#logout").addEventListener("click", () => {
+  setMenu(false);
   history.replaceState(null, "", location.pathname);   // the next sign-in starts on Home
   authSdk.signOut(auth);
 });
@@ -218,8 +287,8 @@ async function setGoal(value) {
 function navigate() {
   if (!user || $("#app").hidden) return;
   const parts = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
-  const pages = ["home", "learn", "tutor", "progress", "planner", "history"];
-  const tab = !parts[0] ? "home" : ["tutor", "progress", "planner", "history"].includes(parts[0]) ? parts[0] : "learn";
+  const pages = ["home", "learn", "tutor", "progress", "planner", "history", "settings"];
+  const tab = !parts[0] ? "home" : ["tutor", "progress", "planner", "history", "settings"].includes(parts[0]) ? parts[0] : "learn";
   pageView++;
   for (const id of pages) $("#" + id).hidden = id !== tab;
   document.querySelectorAll(".tab").forEach(link => link.setAttribute("aria-current", link.dataset.tab === tab));
@@ -228,6 +297,7 @@ function navigate() {
   else learn.leave();
   if (["home", "progress", "planner"].includes(tab)) showPage(tab);
   if (tab === "history") loadHistory();
+  if (tab === "settings") showSettings();
 }
 window.addEventListener("hashchange", navigate);
 
