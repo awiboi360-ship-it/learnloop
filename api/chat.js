@@ -1,7 +1,7 @@
 import { allow, askGemini } from "../lib/gemini.js";
 import { findUnit } from "../public/curriculum.js";
 
-const SUBJECTS = ["Mathematics", "Science", "English"];
+export const SUBJECTS = ["Mathematics", "Science", "English"];
 
 const cut = (value, size) => typeof value === "string" ? value.slice(0, size) : "";
 
@@ -23,7 +23,7 @@ export function describeWork(work) {
   return lines.filter(Boolean).join("\n");
 }
 
-function instructions(grade, subject, unit) {
+export function instructions(grade, subject, unit) {
   const focus = unit ? `\n- The student is on the unit "${unit.title}" (${unit.topics}; Michigan standards ${unit.standards}).` : "";
   return `You are LearnLoop, a clear, patient personal tutor for a Grade ${grade} student studying ${subject}.
 - Respond to what the student actually asked, using the conversation so far.

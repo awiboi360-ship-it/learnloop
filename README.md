@@ -15,3 +15,8 @@ In Firebase, enable Email/Password and Google sign-in, publish `firestore.rules`
 ## Develop
 
 Run `npx vercel dev`, with `GEMINI_API_KEY` in `.env.local`.
+
+## Voice tutor
+
+`api/live.js` gives a signed-in student a one-use Gemini Live token; `public/voice.js` streams the audio.
+It picks a voice model your key supports. Set `GEMINI_LIVE_MODEL` to choose one yourself.

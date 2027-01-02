@@ -1,6 +1,7 @@
 import { firebaseConfig } from "./firebase-config.js";
 import { curriculum, findUnit } from "./curriculum.js";
 import { createLearn, element } from "./learn.js";
+import { createVoice } from "./voice.js";
 import { home, progress, planner } from "./dashboard.js";
 
 const $ = selector => document.querySelector(selector);
@@ -200,6 +201,7 @@ $("#changePassword").addEventListener("click", async () => {
 
 $("#logout").addEventListener("click", () => {
   setMenu(false);
+  voice.stop();
   history.replaceState(null, "", location.pathname);   // the next sign-in starts on Home
   authSdk.signOut(auth);
 });
@@ -299,6 +301,7 @@ function navigate() {
   const pages = ["home", "learn", "tutor", "progress", "planner", "history", "settings"];
   const tab = !parts[0] ? "home" : ["tutor", "progress", "planner", "history", "settings"].includes(parts[0]) ? parts[0] : "learn";
   pageView++;
+  if (tab !== "tutor") voice.stop();
   for (const id of pages) $("#" + id).hidden = id !== tab;
   document.querySelectorAll(".tab").forEach(link => link.setAttribute("aria-current", link.dataset.tab === tab));
   window.scrollTo(0, 0);
@@ -322,6 +325,8 @@ function setTopic(name, number, unit) {
 }
 
 // ---- Tutor ----
+const currentWork = () => work?.subject === subject && work.grade === tutorGrade ? work : null;
+let spoken = {};     // the bubbles being filled in by the current voice turn
 function bubble(text, who = "tutor") {
   const element = document.createElement("div");
   element.className = "bubble " + who;
@@ -332,6 +337,7 @@ function bubble(text, who = "tutor") {
 }
 
 function resetChat() {
+  voice.stop();
   chatId++;
   turns = [];
   $("#send").disabled = false;
@@ -361,7 +367,7 @@ $("#ask").addEventListener("submit", async event => {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + await account.getIdToken() },
       body: JSON.stringify({ message: question, history: turns.slice(-10), grade: tutorGrade, subject, unit: unitId,
-        work: work?.subject === subject && work.grade === tutorGrade ? work : null })
+        work: currentWork() })
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);
@@ -386,6 +392,34 @@ $("#ask").addEventListener("submit", async event => {
     if (thisChat === chatId) bubble("This answer wasn't saved to your history.");
   }
 });
+
+// ---- Voice ----
+const voice = createVoice({
+  getSession: () => post("/api/live", { grade: tutorGrade, subject, unit: unitId, work: currentWork() }),
+  onState: (state, message) => {
+    $("#talk").textContent = state === "off" ? "Talk" : "End voice";
+    $("#talk").setAttribute("aria-pressed", state !== "off");
+    $("#voiceStatus").textContent = state === "on" ? message + ". Your voice is sent to Google" : message;
+  },
+  onText: (who, text) => {
+    // The student's words can arrive after the answer starts, so keep them above it.
+    if (!spoken[who]) {
+      spoken[who] = bubble("", who === "you" ? "you" : "tutor");
+      if (who === "you" && spoken.tutor) $("#chat").insertBefore(spoken.you, spoken.tutor);
+    }
+    spoken[who].textContent = text;
+    $("#chat").scrollTop = $("#chat").scrollHeight;
+  },
+  onTurn: async (question, answer) => {
+    spoken = {};
+    if (!question || !answer || !user) return;
+    turns.push({ role: "user", text: question }, { role: "model", text: answer });
+    try {
+      await storeSdk.addDoc(storeSdk.collection(db, "students", user.uid, "sessions"), { question, answer, subject, createdAt: storeSdk.serverTimestamp() });
+    } catch { /* the conversation carries on without history */ }
+  }
+});
+$("#talk").addEventListener("click", () => voice.active ? voice.stop() : voice.start());
 
 // ---- History ----
 const note = text => element("p", text, "muted");
