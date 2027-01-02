@@ -36,6 +36,23 @@ export function nextStep(data, grade) {
 }
 const lessonHash = step => `#/lesson/${step.subject}/${step.grade}/${step.unit.id}/${step.lesson.id}`;
 
+// Line icons in the same style as the navigation.
+const ICONS = {
+  Mathematics: "M17 5H6l6 7-6 7h11",
+  Science: "M9 3h6M10 3v6l-5 10a1.5 1.5 0 0 0 1.4 2h11.2a1.5 1.5 0 0 0 1.4-2l-5-10V3M8 15h8",
+  English: "M12 6c-2-2-5-2-9-1v14c4-1 7-1 9 1 2-2 5-2 9-1V5c-4-1-7-1-9 1v14"
+};
+function icon(subject) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg"), path = document.createElementNS(ns, "path");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  path.setAttribute("d", ICONS[subject]);
+  svg.append(path);
+  const box = element("span", "", "subject-icon");
+  box.append(svg);
+  return box;
+}
 function link(text, href, className = "") {
   const node = element("a", text, className);
   node.href = href;
@@ -58,7 +75,7 @@ function header(title, sub) {
   return node;
 }
 function stat(label, value, note) {
-  const node = element("div", "", "card stat");
+  const node = element("div", "", "stat");
   node.append(element("small", label), element("strong", value), element("small", note, "muted"));
   return node;
 }
@@ -89,11 +106,9 @@ const studiedThisWeek = (dates, today) => {
   return new Set(dates.filter(date => date >= start).map(dayKey)).size;
 };
 
-export function home(data, { name, grade, goal }) {
+export function home(data, { grade, goal }) {
   const today = new Date();
   const step = nextStep(data, grade);
-  const hour = today.getHours();
-  const greeting = (hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening") + ", " + name;
   const days = studiedThisWeek(data.dates, today), run = streak(data.dates, today);
 
   const hero = element("section", "", "hero " + step.subject.toLowerCase());
@@ -106,10 +121,12 @@ export function home(data, { name, grade, goal }) {
   hero.append(copy, paper);
 
   const subjects = element("div", "", "subject-grid");
-  subjects.append(...Object.keys(curriculum).map(subject => {
+  // The course in use comes first and gets the most room.
+  const ordered = Object.keys(curriculum).sort((a, b) => (b === step.subject) - (a === step.subject));
+  subjects.append(...ordered.map(subject => {
     const value = percent(courseLessons(subject, grade), data.levels[subject + "-" + grade] || {});
     const card = link("", `#/course/${subject}/${grade}`, "card subject " + subject.toLowerCase());
-    card.append(element("span", { Mathematics: "∑", Science: "⚗", English: "Aa" }[subject], "subject-icon"), element("strong", curriculum[subject][grade].name),
+    card.append(icon(subject), element("strong", curriculum[subject][grade].name),
       element("small", `${courseLessons(subject, grade).length} lessons`, "muted"), meter(value), element("small", value + "% mastery", "muted"));
     return card;
   }));
@@ -121,13 +138,13 @@ export function home(data, { name, grade, goal }) {
       element("p", days >= goal ? "Weekly goal reached" : `${goal - days} more to reach your goal`, "muted"),
       element("p", run ? `${run}-day streak` : "Study today to start a streak", "muted"), link("Open planner", "#/planner")));
 
-  return [header(greeting, today.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })), hero, element("h2", "Your courses", "section-title"), subjects, lower];
+  return [header("Week of " + weekStart(today).toLocaleDateString(undefined, { month: "long", day: "numeric" }), `Grade ${grade} · ${days} of ${goal} study days`), hero, element("h2", "Your courses", "section-title"), subjects, lower];
 }
 
 export function progress(data, { grade }) {
   const tried = data.activity.reduce((sum, item) => sum + item.total, 0);
   const right = data.activity.reduce((sum, item) => sum + item.right, 0);
-  const stats = element("div", "", "stats");
+  const stats = element("div", "", "card stats");
   stats.append(stat("Questions answered", tried, "Recent practice and tests"), stat("Accuracy", tried ? Math.round(right / tried * 100) + "%" : "–", tried ? right + " correct" : "No answers yet"),
     stat("Streak", streak(data.dates, new Date()), "Days in a row"));
 
@@ -136,8 +153,8 @@ export function progress(data, { grade }) {
     const [subject, number] = key.split("-");
     if (!curriculum[subject]?.[number]) return null;
     const value = percent(courseLessons(subject, number), data.levels[key] || {});
-    const row = element("div", "", "course-row " + subject.toLowerCase());
-    row.append(link(curriculum[subject][number].name, `#/course/${subject}/${number}`), element("span", value + "%"), meter(value));
+    const row = link("", `#/course/${subject}/${number}`, "course-row " + subject.toLowerCase());
+    row.append(element("span", curriculum[subject][number].name), element("span", value + "%"), meter(value));
     return row;
   }).filter(Boolean);
 

@@ -90,20 +90,21 @@ export function createLearn({ box, post, loadLevels, saveLevels, record, askTuto
     head.append(element("h1", course.name), element("p", `${course.units.length} units · ${all.length} lessons · Based on the Michigan Academic Standards`, "muted"),
       element("p", value + "% course mastery", "mastery-text"), meter(value), legend());
 
-    const cards = course.units.map((unit, index) => {
-      const card = element("article", "", "card");
+    const units = element("ol", "", "units");
+    units.append(...course.units.map(unit => {
+      const item = element("li");
       const title = element("h2");
-      title.append(link(`Unit ${index + 1}: ${unit.title}`, `#/unit/${subject}/${grade}/${unit.id}`));
+      title.append(link(unit.title, `#/unit/${subject}/${grade}/${unit.id}`));
       const row = element("div", "", "squares");
-      row.append(...unit.lessons.map(lesson => square(levels[lesson.id] || 0)));
-      card.append(title, element("p", unit.topics, "muted"), row, element("small", percent(unit.lessons, levels) + "% mastered", "muted"));
-      return card;
-    });
+      row.append(...unit.lessons.map(lesson => square(levels[lesson.id] || 0)), element("small", percent(unit.lessons, levels) + "% mastered", "muted"));
+      item.append(title, element("p", unit.topics, "muted"), row);
+      return item;
+    }));
 
     const challenge = element("article", "", "card challenge");
     challenge.append(element("h2", "Course challenge"), element("p", "Ten questions from across the course to raise your mastery levels", "muted"),
       button("Start course challenge", () => quiz({ mode: "challenge", subject, grade, back: () => route() })));
-    frame(subject, grade, null, [picker(subject, grade), head, ...cards, challenge]);
+    frame(subject, grade, null, [picker(subject, grade), head, units, challenge]);
   }
 
   function showUnit(subject, grade, unit) {
@@ -139,7 +140,9 @@ export function createLearn({ box, post, loadLevels, saveLevels, record, askTuto
     const head = element("header");
     head.append(link("← " + unit.title, `#/unit/${subject}/${grade}/${unit.id}`, "crumb"), element("h1", lesson.title),
       element("p", `Lesson ${index + 1} of ${unit.lessons.length}`, "muted"));
-    frame(subject, grade, unit, [head, body, element("p", "This lesson is written by AI and can be wrong", "muted"), actions]);
+    const reading = element("div", "", "reading");
+    reading.append(head, body, element("p", "This lesson is written by AI and can be wrong", "muted"), actions);
+    frame(subject, grade, unit, [reading]);
     try {
       if (!cache.has(lesson.id)) cache.set(lesson.id, (await post("/api/lesson", { subject, grade, unit: unit.id, lesson: lesson.id })).text);
       if (thisView !== view) return;
