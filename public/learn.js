@@ -20,13 +20,14 @@ function link(text, href, className = "") {
   return node;
 }
 
-export function createLearn({ box, post, loadLevels, saveLevels, record, askTutor }) {
+export function createLearn({ box, post, loadLevels, saveLevels, record, share, askTutor }) {
   let view = 0;                 // changes on every screen, so late replies are dropped
   let cache = new Map();        // lesson texts for this visit
   let levels = {}, loadedKey = "";
   const courseHash = (subject, grade) => `#/course/${subject}/${grade}`;
 
-  function reset() { view++; cache = new Map(); levels = {}; loadedKey = ""; box.replaceChildren(); }
+  let open = null;              // the quiz on screen, kept while the student visits the tutor
+  function reset() { open = null; view++; cache = new Map(); levels = {}; loadedKey = ""; box.replaceChildren(); }
 
   function square(level) {
     const node = element("span", "", "square level" + level);
@@ -147,6 +148,7 @@ export function createLearn({ box, post, loadLevels, saveLevels, record, askTuto
       if (!cache.has(lesson.id)) cache.set(lesson.id, (await post("/api/lesson", { subject, grade, unit: unit.id, lesson: lesson.id })).text);
       if (thisView !== view) return;
       body.textContent = cache.get(lesson.id);
+      share({ subject, grade: Number(grade), unit: unit.id, lesson: lesson.title, text: cache.get(lesson.id) });
     } catch (error) {
       if (thisView !== view) return;
       body.textContent = error.message;
@@ -159,7 +161,8 @@ export function createLearn({ box, post, loadLevels, saveLevels, record, askTuto
     const thisView = ++view;
     const title = mode === "challenge" ? "Course challenge" : mode === "test" ? unit.title + ": unit test" : lesson.title;
     const panel = element("section", "", "card quiz");
-    const leave = button("Leave", back, "auth-link");
+    const leave = button("Leave", () => { open = null; back(); }, "auth-link");
+    open = null;
     box.replaceChildren(panel);
     panel.append(element("h2", title), element("p", "Writing your questions…", "muted"), leave);
     let questions;
@@ -173,12 +176,20 @@ export function createLearn({ box, post, loadLevels, saveLevels, record, askTuto
     if (thisView !== view) return;
 
     const answers = [];
+    const work = [];            // what the tutor is told about this quiz
+    const hash = location.hash;
+    open = { panel, route: hash };
+    const units = curriculum[subject][grade].units;
+    const unitOf = id => units.find(u => u.lessons.some(l => l.id === id)).id;
+    const tell = number => share({ subject, grade: Number(grade), unit: unitOf(questions[number].lesson), quiz: title, items: work });
     function ask(number) {
       const item = questions[number];
       let picked = null, checked = false;
       const note = element("div", "", "feedback");
       note.hidden = true;
       note.setAttribute("role", "status");
+      work[number] = { number: number + 1, question: item.question, options: item.options };
+      tell(number);
       const choices = item.options.map((text, index) => {
         const choice = button(text, () => {
           if (checked) return;
@@ -195,6 +206,10 @@ export function createLearn({ box, post, loadLevels, saveLevels, record, askTuto
         checked = true;
         const right = picked === item.answer;
         answers.push({ lesson: item.lesson, right });
+        Object.assign(work[number], { chosen: item.options[picked], correct: item.options[item.answer], explanation: item.explanation });
+        tell(number);
+        help.hidden = false;
+        help.textContent = right ? "Ask the tutor about this" : "Ask the tutor why";
         choices[item.answer].classList.add("right");
         if (!right) choices[picked].classList.add("wrong");
         note.textContent = (right ? "Correct. " : "Not quite. ") + item.explanation;
@@ -203,10 +218,15 @@ export function createLearn({ box, post, loadLevels, saveLevels, record, askTuto
         check.textContent = number + 1 < questions.length ? "Next question" : "Show results";
       });
       check.disabled = true;
+      const help = button("Ask the tutor about this", () => {
+        const question = !checked ? `Give me a hint for question ${number + 1}.`
+          : picked === item.answer ? `Explain question ${number + 1} in more detail.` : `Why was my answer to question ${number + 1} wrong?`;
+        askTutor({ subject, grade, unit: unitOf(item.lesson), question, back: hash });
+      }, "auth-link");
       const dots = element("div", "", "dots");
       dots.append(...questions.map((_, i) => element("i", "", answers[i] ? (answers[i].right ? "right" : "wrong") : i === number ? "now" : "")));
       const footer = element("div", "", "row quiz-footer");
-      footer.append(dots, hint, check);
+      footer.append(dots, help, hint, check);
       panel.replaceChildren(leave, element("h2", title), element("p", item.question, "question"), ...choices, note, footer,
         element("p", "Questions are written by AI and can be wrong", "muted"));
     }
@@ -226,7 +246,7 @@ export function createLearn({ box, post, loadLevels, saveLevels, record, askTuto
       }
       const warning = element("p", "", "muted");
       panel.replaceChildren(element("h2", `${right} of ${answers.length} correct`), list, warning,
-        button("Continue", back), button("Try new questions", () => quiz(options), "auth-link"));
+        button("Continue", () => { open = null; back(); }), button("Try new questions", () => quiz(options), "auth-link"));
       record({ type: mode, title, subject, grade: Number(grade), right, total: answers.length });
       try { await saveLevels(subject + "-" + grade, changed); }
       catch { warning.textContent = "Your progress couldn't be saved. It will be lost when you leave."; }
@@ -239,6 +259,8 @@ export function createLearn({ box, post, loadLevels, saveLevels, record, askTuto
   async function route(parts = current) {
     current = parts;
     const thisView = ++view;
+    if (open?.panel.isConnected && open.route === location.hash) return;   // back from the tutor
+    open = null;
     const [kind, subject, grade, unitId, lessonId] = parts;
     const key = subject + "-" + grade;
     if (key !== loadedKey) {

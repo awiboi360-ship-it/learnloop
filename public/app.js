@@ -26,6 +26,7 @@ let user = null, grade = 7, profileName = "Student", goal = 4, subject = "Mathem
 let turns = [];      // the current conversation, sent with each question
 let chatId = 0;      // changes on reset, so late replies are dropped
 let unitId = "";       // the unit the tutor is helping with
+let work = null;       // the lesson or questions the student was just on
 
 const authErrors = {
   "auth/email-already-in-use": "An account with this email already exists. Try signing in.",
@@ -207,6 +208,8 @@ authSdk.onAuthStateChanged(auth, async account => {
   user = account;
   if (!account) {
     chatId++;
+    work = null;
+    $("#backToQuiz").hidden = true;
     learn.reset();
     for (const id of ["history", "home", "progress", "planner"]) $("#" + id).replaceChildren();
     $("#password").value = "";
@@ -244,8 +247,14 @@ const learn = createLearn({
     try { await storeSdk.addDoc(storeSdk.collection(db, "students", user.uid, "activity"), { ...entry, createdAt: storeSdk.serverTimestamp() }); }
     catch { /* the mastery save reports storage problems */ }
   },
-  askTutor: ({ subject: name, grade: number, unit, question }) => {
+  share: next => {
+    setTopic(next.subject, next.grade, next.unit);
+    work = next;
+  },
+  askTutor: ({ subject: name, grade: number, unit, question, back }) => {
     setTopic(name, number, unit);
+    $("#backToQuiz").hidden = !back;
+    if (back) $("#backToQuiz").href = back;
     location.hash = "#/tutor";
     $("#question").value = question;
     $("#question").focus();
@@ -351,7 +360,8 @@ $("#ask").addEventListener("submit", async event => {
     const response = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + await account.getIdToken() },
-      body: JSON.stringify({ message: question, history: turns.slice(-10), grade: tutorGrade, subject, unit: unitId })
+      body: JSON.stringify({ message: question, history: turns.slice(-10), grade: tutorGrade, subject, unit: unitId,
+        work: work?.subject === subject && work.grade === tutorGrade ? work : null })
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);

@@ -243,3 +243,4 @@ h1{line-height:1.2}
 #settings .card{max-width:560px}
 @media(max-width:480px){.account{margin-left:auto}.menu{right:0}}
 #settings .auth-message{text-align:left;margin:8px 0 0}
+.back-quiz{display:inline-block;margin:8px 18px 0;font-size:13px;text-decoration:none}
