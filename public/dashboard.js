@@ -114,7 +114,9 @@ export function home(data, { grade, goal }) {
   const hero = element("section", "", "hero " + step.subject.toLowerCase());
   const copy = element("div");
   const actions = element("div", "", "row");
-  actions.append(link(data.activity.length ? "Continue learning" : "Start learning", lessonHash(step), "primary"), link("Ask the tutor", "#/tutor", "secondary"));
+  const talk = link("Talk to the tutor", "#/tutor", "secondary");
+  Object.assign(talk.dataset, { talk: "", subject: step.subject, grade: step.grade, unit: step.unit.id });
+  actions.append(link(data.activity.length ? "Continue learning" : "Start learning", lessonHash(step), "primary"), talk);
   copy.append(element("p", "Your next step", "kicker"), element("h2", step.lesson.title), element("p", `${curriculum[step.subject][step.grade].name} · ${step.unit.title}`, "muted"), actions);
   const paper = element("div", "", "paper");
   // Five lessons around the next one, each with its real mastery square.

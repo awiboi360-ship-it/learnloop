@@ -10,6 +10,7 @@
 
   <div id="authGate" class="auth-gate" hidden><section class="auth-card">
     <div class="brand"><span class="mark">l</span> learnloop</div>
+    <p class="tagline">A personal tutor for grades 7–10, based on Michigan standards</p>
     <h1 id="authTitle">Welcome back</h1>
     <form id="authForm">
       <label id="nameField" hidden>Your name<input id="displayName" autocomplete="name"></label>
@@ -27,6 +28,7 @@
 
   <div id="profileSetup" class="auth-gate" hidden><section class="auth-card">
     <div class="brand"><span class="mark">l</span> learnloop</div>
+    <p class="tagline">A personal tutor for grades 7–10, based on Michigan standards</p>
     <h1>About you</h1>
     <form id="profileForm">
       <label>Your name<input id="profileName" autocomplete="name"></label>
@@ -45,7 +47,6 @@
         <a class="tab" data-tab="tutor" href="#/tutor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11 7l-6 2 2-5a8 8 0 1 1 15-4z"/></svg><span>Tutor</span></a>
         <a class="tab" data-tab="progress" href="#/progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Progress</span></a>
         <a class="tab" data-tab="planner" href="#/planner"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM4 10h16M8 3v4M16 3v4"/></svg><span>Planner</span></a>
-        <a class="tab" data-tab="history" href="#/history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v4h4M12 7v5l4 2"/></svg><span>History</span></a>
       </nav>
       <div class="account">
         <button id="accountButton" class="account-button" type="button" aria-expanded="false" aria-controls="accountMenu">
@@ -53,6 +54,7 @@
         </button>
         <div id="accountMenu" class="menu" hidden>
           <small id="accountEmail" class="muted"></small>
+          <a href="#/history">History</a>
           <a href="#/settings">Settings</a>
           <button id="logout" type="button">Sign out</button>
         </div>

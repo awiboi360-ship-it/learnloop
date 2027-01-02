@@ -420,18 +420,26 @@ const voice = createVoice({
   }
 });
 $("#talk").addEventListener("click", () => voice.active ? voice.stop() : voice.start());
+// "Talk to the tutor" on Home starts voice straight away, inside the click so sound is allowed.
+$("#home").addEventListener("click", event => {
+  const link = event.target.closest("[data-talk]");
+  if (!link) return;
+  setTopic(link.dataset.subject, link.dataset.grade, link.dataset.unit);
+  voice.start();
+});
 
 // ---- History ----
 const note = text => element("p", text, "muted");
+const heading = () => element("h1", "History");
 async function loadHistory() {
   const box = $("#history"), account = user;
-  box.replaceChildren(note("Loading…"));
+  box.replaceChildren(heading(), note("Loading…"));
   try {
     const sessions = storeSdk.collection(db, "students", account.uid, "sessions");
     const result = await storeSdk.getDocs(storeSdk.query(sessions, storeSdk.orderBy("createdAt", "desc"), storeSdk.limit(20)));
     if (user !== account) return;
-    if (result.empty) return box.replaceChildren(note("Your questions will appear here after you ask the tutor."));
-    box.replaceChildren(...result.docs.map(snapshot => {
+    if (result.empty) return box.replaceChildren(heading(), note("Your questions will appear here after you ask the tutor."));
+    box.replaceChildren(heading(), ...result.docs.map(snapshot => {
       const data = snapshot.data();
       const entry = document.createElement("details");
       const title = document.createElement("summary");
@@ -442,6 +450,6 @@ async function loadHistory() {
       return entry;
     }));
   } catch {
-    box.replaceChildren(note("Couldn't load your history. Please try again."));
+    box.replaceChildren(heading(), note("Couldn't load your history. Please try again."));
   }
 }
