@@ -242,3 +242,4 @@ h1{line-height:1.2}
 .menu a:hover,.menu button:hover{background:var(--soft)}
 #settings .card{max-width:560px}
 @media(max-width:480px){.account{margin-left:auto}.menu{right:0}}
+#settings .auth-message{text-align:left;margin:8px 0 0}
