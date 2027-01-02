@@ -20,7 +20,7 @@ function link(text, href, className = "") {
   return node;
 }
 
-export function createLearn({ box, post, loadLevels, saveLevels, askTutor }) {
+export function createLearn({ box, post, loadLevels, saveLevels, record, askTutor }) {
   let view = 0;                 // changes on every screen, so late replies are dropped
   let cache = new Map();        // lesson texts for this visit
   let levels = {}, loadedKey = "";
@@ -224,6 +224,7 @@ export function createLearn({ box, post, loadLevels, saveLevels, askTutor }) {
       const warning = element("p", "", "muted");
       panel.replaceChildren(element("h2", `${right} of ${answers.length} correct`), list, warning,
         button("Continue", back), button("Try new questions", () => quiz(options), "auth-link"));
+      record({ type: mode, title, subject, grade: Number(grade), right, total: answers.length });
       try { await saveLevels(subject + "-" + grade, changed); }
       catch { warning.textContent = "Your progress couldn't be saved. It will be lost when you leave."; }
     }

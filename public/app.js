@@ -1,6 +1,7 @@
 import { firebaseConfig } from "./firebase-config.js";
 import { curriculum, findUnit } from "./curriculum.js";
 import { createLearn, element } from "./learn.js";
+import { home, progress, planner } from "./dashboard.js";
 
 const $ = selector => document.querySelector(selector);
 const SDK = "https://www.gstatic.com/firebasejs/11.10.0/firebase-";
@@ -21,7 +22,7 @@ const firebase = appSdk.initializeApp(firebaseConfig);
 const auth = authSdk.getAuth(firebase);
 const db = storeSdk.getFirestore(firebase);
 
-let user = null, grade = 7, subject = "Mathematics", signingUp = false;
+let user = null, grade = 7, profileName = "Student", goal = 4, subject = "Mathematics", signingUp = false;
 let turns = [];      // the current conversation, sent with each question
 let chatId = 0;      // changes on reset, so late replies are dropped
 let unitId = "";       // the unit the tutor is helping with
@@ -63,6 +64,9 @@ async function saveProfile(account, name, chosenGrade) {
 
 function enter(profile) {
   grade = profile.grade;
+  profileName = profile.displayName || "Student";
+  goal = profile.weeklyGoal || 4;
+  $("#avatar").textContent = profileName.trim().charAt(0).toUpperCase();
   $("#studentName").textContent = (profile.displayName || "Student") + " · Grade " + grade;
   learn.reset();
   setTopic(subject, grade, curriculum[subject][grade].units[0].id);
@@ -125,14 +129,17 @@ $("#profileForm").addEventListener("submit", async event => {
   catch { $("#profileMessage").textContent = "Couldn't save your profile. Please try again."; }
 });
 
-$("#logout").addEventListener("click", () => authSdk.signOut(auth));
+$("#logout").addEventListener("click", () => {
+  history.replaceState(null, "", location.pathname);   // the next sign-in starts on Home
+  authSdk.signOut(auth);
+});
 
 authSdk.onAuthStateChanged(auth, async account => {
   user = account;
   if (!account) {
     chatId++;
     learn.reset();
-    $("#history").replaceChildren();
+    for (const id of ["history", "home", "progress", "planner"]) $("#" + id).replaceChildren();
     $("#password").value = "";
     return showScreen("authGate");
   }
@@ -164,6 +171,10 @@ const learn = createLearn({
   post,
   loadLevels: async key => (await storeSdk.getDoc(progressDoc(key))).data()?.levels || {},
   saveLevels: (key, changed) => storeSdk.setDoc(progressDoc(key), { levels: changed }, { merge: true }),
+  record: async entry => {
+    try { await storeSdk.addDoc(storeSdk.collection(db, "students", user.uid, "activity"), { ...entry, createdAt: storeSdk.serverTimestamp() }); }
+    catch { /* the mastery save reports storage problems */ }
+  },
   askTutor: ({ subject: name, grade: number, unit, question }) => {
     setTopic(name, number, unit);
     location.hash = "#/tutor";
@@ -172,15 +183,50 @@ const learn = createLearn({
   }
 });
 
+// ---- Home, Progress and Planner ----
+async function latest(...path) {
+  const source = storeSdk.collection(db, "students", user.uid, ...path);
+  const result = await storeSdk.getDocs(storeSdk.query(source, storeSdk.orderBy("createdAt", "desc"), storeSdk.limit(100)));
+  return result.docs.map(snapshot => ({ ...snapshot.data(), date: snapshot.data().createdAt?.toDate?.() || new Date() }));
+}
+async function loadData() {
+  const [activity, sessions, saved] = await Promise.all([latest("activity"), latest("sessions"), storeSdk.getDocs(storeSdk.collection(db, "students", user.uid, "progress"))]);
+  const levels = Object.fromEntries(saved.docs.map(snapshot => [snapshot.id, snapshot.data().levels || {}]));
+  return { activity, levels, dates: [...activity, ...sessions].map(item => item.date) };
+}
+
+let pageView = 0;
+async function showPage(name) {
+  const thisView = ++pageView, account = user, box = $("#" + name);
+  if (!box.childElementCount) box.replaceChildren(element("div", "", "skeleton"), element("div", "", "skeleton"));
+  let data, failed = false;
+  try { data = await loadData(); }
+  catch { data = { activity: [], levels: {}, dates: [] }; failed = true; }
+  if (thisView !== pageView || user !== account) return;
+  const student = { name: profileName, grade, goal };
+  const draw = { home, progress, planner }[name];
+  box.replaceChildren(...draw(data, student, setGoal));
+  if (failed) box.prepend(element("p", "Your saved activity couldn't be loaded, so this may be out of date.", "warning"));
+}
+async function setGoal(value) {
+  goal = value;
+  showPage("planner");
+  try { await storeSdk.setDoc(storeSdk.doc(db, "students", user.uid), { weeklyGoal: value }, { merge: true }); }
+  catch { $("#planner").prepend(element("p", "Your goal couldn't be saved.", "warning")); }
+}
+
 function navigate() {
   if (!user || $("#app").hidden) return;
   const parts = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
-  const tab = ["tutor", "history"].includes(parts[0]) ? parts[0] : "learn";
-  for (const id of ["learn", "tutor", "history"]) $("#" + id).hidden = id !== tab;
+  const pages = ["home", "learn", "tutor", "progress", "planner", "history"];
+  const tab = !parts[0] ? "home" : ["tutor", "progress", "planner", "history"].includes(parts[0]) ? parts[0] : "learn";
+  pageView++;
+  for (const id of pages) $("#" + id).hidden = id !== tab;
   document.querySelectorAll(".tab").forEach(link => link.setAttribute("aria-current", link.dataset.tab === tab));
   window.scrollTo(0, 0);
   if (tab === "learn") learn.route(curriculum[parts[1]]?.[parts[2]] ? parts : ["course", "Mathematics", String(grade)]);
   else learn.leave();
+  if (["home", "progress", "planner"].includes(tab)) showPage(tab);
   if (tab === "history") loadHistory();
 }
 window.addEventListener("hashchange", navigate);
@@ -215,6 +261,11 @@ function resetChat() {
   bubble("What would you like help with?");
 }
 $("#newChat").addEventListener("click", resetChat);
+document.querySelectorAll("[data-prompt]").forEach(chip => chip.addEventListener("click", () => {
+  if ($("#send").disabled) return;
+  $("#question").value = chip.dataset.prompt;
+  $("#ask").requestSubmit();
+}));
 
 $("#ask").addEventListener("submit", async event => {
   event.preventDefault();

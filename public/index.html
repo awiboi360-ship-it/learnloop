@@ -38,20 +38,32 @@
 
   <div id="app" hidden>
     <header class="topbar">
-      <div class="brand"><span class="mark">l</span> learnloop</div>
-      <nav>
-        <a class="tab" data-tab="learn" href="#/">Courses</a>
-        <a class="tab" data-tab="tutor" href="#/tutor">Tutor</a>
-        <a class="tab" data-tab="history" href="#/history">History</a>
+      <a class="brand" href="#/"><span class="mark">l</span> learnloop</a>
+      <nav aria-label="Main">
+        <a class="tab" data-tab="home" href="#/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-7H9v7H3z"/></svg><span>Home</span></a>
+        <a class="tab" data-tab="learn" href="#/courses"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-2-5-2-9-1v14c4-1 7-1 9 1 2-2 5-2 9-1V5c-4-1-7-1-9 1v14"/></svg><span>Courses</span></a>
+        <a class="tab" data-tab="tutor" href="#/tutor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11 7l-6 2 2-5a8 8 0 1 1 15-4z"/></svg><span>Tutor</span></a>
+        <a class="tab" data-tab="progress" href="#/progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Progress</span></a>
+        <a class="tab" data-tab="planner" href="#/planner"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM4 10h16M8 3v4M16 3v4"/></svg><span>Planner</span></a>
+        <a class="tab" data-tab="history" href="#/history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v4h4M12 7v5l4 2"/></svg><span>History</span></a>
       </nav>
-      <div class="account"><span id="studentName"></span><button id="logout" class="auth-link">Sign out</button></div>
+      <div class="account"><span id="avatar" class="avatar" aria-hidden="true"></span><span id="studentName"></span><button id="logout" class="auth-link">Sign out</button></div>
     </header>
     <main class="content">
+      <section id="home" class="page" hidden></section>
       <section id="learn"></section>
+      <section id="progress" class="page" hidden></section>
+      <section id="planner" class="page" hidden></section>
 
       <section id="tutor" class="panel tutor narrow" hidden>
         <p id="topic" class="muted"></p>
         <div class="chat" id="chat" aria-live="polite"></div>
+        <div class="chips" id="chips">
+          <button type="button" data-prompt="Give me a hint, not the full answer.">Give me a hint</button>
+          <button type="button" data-prompt="Explain that a different way.">Explain it differently</button>
+          <button type="button" data-prompt="Show me a worked example.">Show an example</button>
+          <button type="button" data-prompt="Ask me one question to check I understand.">Check my understanding</button>
+        </div>
         <form class="composer" id="ask">
           <input id="question" maxlength="4000" placeholder="Ask a question or say where you’re stuck…" aria-label="Your question" required>
           <button id="send" class="primary">Send</button>
