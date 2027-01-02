@@ -1,5 +1,6 @@
 import { firebaseConfig } from "./firebase-config.js";
 import { curriculum, findUnit } from "./curriculum.js";
+import { createLearn, element } from "./learn.js";
 
 const $ = selector => document.querySelector(selector);
 const SDK = "https://www.gstatic.com/firebasejs/11.10.0/firebase-";
@@ -23,8 +24,7 @@ const db = storeSdk.getFirestore(firebase);
 let user = null, grade = 7, subject = "Mathematics", signingUp = false;
 let turns = [];      // the current conversation, sent with each question
 let chatId = 0;      // changes on reset, so late replies are dropped
-let unitId = "";       // the unit chosen from the curriculum
-let quiz = [], questionIndex = 0, score = 0, answered = false, quizId = 0;
+let unitId = "";       // the unit the tutor is helping with
 
 const authErrors = {
   "auth/email-already-in-use": "An account with this email already exists. Try signing in.",
@@ -64,9 +64,10 @@ async function saveProfile(account, name, chosenGrade) {
 function enter(profile) {
   grade = profile.grade;
   $("#studentName").textContent = (profile.displayName || "Student") + " · Grade " + grade;
-  setSubject(subject);
-  showTab("curriculum");
+  learn.reset();
+  setTopic(subject, grade, curriculum[subject][grade].units[0].id);
   showScreen("app");
+  navigate();
 }
 
 function askForProfile(account, message = "") {
@@ -129,7 +130,8 @@ $("#logout").addEventListener("click", () => authSdk.signOut(auth));
 authSdk.onAuthStateChanged(auth, async account => {
   user = account;
   if (!account) {
-    resetChat();
+    chatId++;
+    learn.reset();
     $("#history").replaceChildren();
     $("#password").value = "";
     return showScreen("authGate");
@@ -144,69 +146,55 @@ authSdk.onAuthStateChanged(auth, async account => {
   }
 });
 
-// ---- Tabs and subjects ----
-function showTab(name) {
-  for (const id of ["curriculum", "tutor", "practice", "history"]) $("#" + id).hidden = id !== name;
-  document.querySelectorAll(".tab").forEach(tab => tab.setAttribute("aria-current", tab.dataset.tab === name));
-  $("#subjects").hidden = name === "history";
-  if (name === "history") loadHistory();
+// ---- Navigation ----
+async function post(url, body) {
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + await user.getIdToken() },
+    body: JSON.stringify(body)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "Something went wrong. Please try again.");
+  return data;
 }
-document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", () => showTab(tab.dataset.tab)));
 
-function setSubject(name) {
+const progressDoc = key => storeSdk.doc(db, "students", user.uid, "progress", key);
+const learn = createLearn({
+  box: $("#learn"),
+  post,
+  loadLevels: async key => (await storeSdk.getDoc(progressDoc(key))).data()?.levels || {},
+  saveLevels: (key, changed) => storeSdk.setDoc(progressDoc(key), { levels: changed }, { merge: true }),
+  askTutor: ({ subject: name, grade: number, unit, question }) => {
+    setTopic(name, number, unit);
+    location.hash = "#/tutor";
+    $("#question").value = question;
+    $("#question").focus();
+  }
+});
+
+function navigate() {
+  if (!user || $("#app").hidden) return;
+  const parts = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
+  const tab = ["tutor", "history"].includes(parts[0]) ? parts[0] : "learn";
+  for (const id of ["learn", "tutor", "history"]) $("#" + id).hidden = id !== tab;
+  document.querySelectorAll(".tab").forEach(link => link.setAttribute("aria-current", link.dataset.tab === tab));
+  window.scrollTo(0, 0);
+  if (tab === "learn") learn.route(curriculum[parts[1]]?.[parts[2]] ? parts : ["course", "Mathematics", String(grade)]);
+  else learn.leave();
+  if (tab === "history") loadHistory();
+}
+window.addEventListener("hashchange", navigate);
+
+// The tutor follows whatever course and unit the student last asked about.
+let tutorGrade = 7;
+function setTopic(name, number, unit) {
+  const changed = name !== subject || Number(number) !== tutorGrade || unit !== unitId;
   subject = name;
-  document.querySelectorAll("[data-subject]").forEach(button => button.setAttribute("aria-pressed", button.dataset.subject === name));
-  showCurriculum();
-  setUnit(curriculum[subject][grade].units[0].id);
-  resetChat();
+  tutorGrade = Number(number);
+  unitId = unit;
+  $("#topic").textContent = curriculum[subject][tutorGrade].name + " · " + findUnit(subject, tutorGrade, unitId).title;
+  if (changed) resetChat();
 }
-document.querySelectorAll("[data-subject]").forEach(button => button.addEventListener("click", () => {
-  if (button.dataset.subject !== subject) setSubject(button.dataset.subject);
-}));
-
-// ---- Curriculum ----
-function element(tag, text, className = "") {
-  const node = document.createElement(tag);
-  node.textContent = text;
-  node.className = className;
-  return node;
-}
-function showCurriculum() {
-  const course = curriculum[subject][grade];
-  $("#courseName").textContent = course.name;
-  $("#units").replaceChildren(...course.units.map((unit, index) => {
-    const item = element("li", "");
-    const details = document.createElement("details");
-    details.name = "unit";              // opening one unit closes the others
-    details.open = index === 0;
-    const body = element("div", "", "unit-body");
-    const actions = element("div", "", "unit-actions");
-    const practice = element("button", "Practice", "primary");
-    practice.addEventListener("click", () => { setUnit(unit.id); showTab("practice"); writeQuestions(); });
-    const learn = element("button", "Learn with the tutor", "secondary");
-    learn.addEventListener("click", () => {
-      setUnit(unit.id);
-      resetChat();
-      showTab("tutor");
-      $("#question").value = "Teach me the unit on " + unit.title.toLowerCase() + ". Start with the first idea.";
-      $("#question").focus();
-    });
-    actions.append(practice, learn);
-    body.append(element("p", unit.topics), element("small", "Standards " + unit.standards, "muted"), actions);
-    details.append(element("summary", unit.title), body);
-    item.append(details);
-    return item;
-  }));
-  $("#unit").replaceChildren(...course.units.map(unit => new Option(unit.title, unit.id)));
-}
-
-function setUnit(id) {
-  if (id !== unitId) clearQuiz();
-  unitId = id;
-  $("#unit").value = id;
-  $("#topic").textContent = "Unit: " + findUnit(subject, grade, id).title;
-}
-$("#unit").addEventListener("change", () => { setUnit($("#unit").value); resetChat(); });
 
 // ---- Tutor ----
 function bubble(text, who = "tutor") {
@@ -224,7 +212,7 @@ function resetChat() {
   $("#send").disabled = false;
   $("#question").value = "";
   $("#chat").replaceChildren();
-  bubble("Ask about " + findUnit(subject, grade, unitId).title.toLowerCase() + ", or anything else in " + subject);
+  bubble("What would you like help with?");
 }
 $("#newChat").addEventListener("click", resetChat);
 
@@ -242,7 +230,7 @@ $("#ask").addEventListener("submit", async event => {
     const response = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + await account.getIdToken() },
-      body: JSON.stringify({ message: question, history: turns.slice(-10), grade, subject, unit: unitId })
+      body: JSON.stringify({ message: question, history: turns.slice(-10), grade: tutorGrade, subject, unit: unitId })
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);
@@ -268,89 +256,8 @@ $("#ask").addEventListener("submit", async event => {
   }
 });
 
-// ---- Practice ----
-function clearQuiz() {
-  quizId++;
-  quiz = [];
-  $("#quiz").hidden = true;
-  $("#status").textContent = "";
-  $("#generate").disabled = false;
-}
-
-async function writeQuestions() {
-  if (!user || $("#generate").disabled) return;
-  clearQuiz();
-  const thisQuiz = quizId;
-  $("#generate").disabled = true;
-  $("#status").textContent = "Writing your questions…";
-  try {
-    const response = await fetch("/api/questions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + await user.getIdToken() },
-      body: JSON.stringify({ grade, subject, unit: unitId })
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error);
-    if (thisQuiz !== quizId) return;
-    quiz = data.questions;
-    questionIndex = score = 0;
-    $("#status").textContent = "";
-    showQuestion();
-  } catch (error) {
-    if (thisQuiz !== quizId) return;
-    $("#status").textContent = error.message || "Couldn't write questions. Please try again.";
-  }
-  $("#generate").disabled = false;
-}
-$("#generate").addEventListener("click", writeQuestions);
-
-function showQuestion() {
-  const item = quiz[questionIndex];
-  answered = false;
-  $("#quiz").hidden = false;
-  $("#count").textContent = "Question " + (questionIndex + 1) + " of " + quiz.length;
-  $("#prompt").textContent = item.question;
-  $("#feedback").hidden = true;
-  $("#next").textContent = questionIndex + 1 < quiz.length ? "Next question" : "See score";
-  $("#options").replaceChildren(...item.options.map((text, index) => {
-    const button = element("button", text, "option");
-    button.addEventListener("click", () => {
-      const right = index === item.answer;
-      if (!answered && right) score++;   // only a first try counts
-      answered = true;
-      feedback(right ? "Correct. " + item.explanation : "Not quite. " + item.hint);
-    });
-    return button;
-  }));
-}
-function feedback(text) {
-  $("#feedback").textContent = text;
-  $("#feedback").hidden = false;
-}
-$("#hint").addEventListener("click", () => feedback(quiz[questionIndex].hint));
-$("#next").addEventListener("click", () => {
-  if (questionIndex + 1 < quiz.length) {
-    questionIndex++;
-    return showQuestion();
-  }
-  const result = "You got " + score + " of " + quiz.length + " right on the first try.";
-  clearQuiz();
-  $("#status").textContent = result;
-});
-$("#askTutor").addEventListener("click", () => {
-  const item = quiz[questionIndex];
-  showTab("tutor");
-  $("#question").value = "Help me understand this question: " + item.question + " Choices: " + item.options.join("; ");
-  $("#question").focus();
-});
-
 // ---- History ----
-function note(text) {
-  const element = document.createElement("p");
-  element.className = "muted";
-  element.textContent = text;
-  return element;
-}
+const note = text => element("p", text, "muted");
 async function loadHistory() {
   const box = $("#history"), account = user;
   box.replaceChildren(note("Loading…"));
@@ -373,5 +280,3 @@ async function loadHistory() {
     box.replaceChildren(note("Couldn't load your history. Please try again."));
   }
 }
-
-setSubject(subject);

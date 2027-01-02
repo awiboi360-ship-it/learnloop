@@ -40,27 +40,16 @@
     <header class="topbar">
       <div class="brand"><span class="mark">l</span> learnloop</div>
       <nav>
-        <button class="tab" data-tab="curriculum">Curriculum</button>
-        <button class="tab" data-tab="tutor">Tutor</button>
-        <button class="tab" data-tab="practice">Practice</button>
-        <button class="tab" data-tab="history">History</button>
+        <a class="tab" data-tab="learn" href="#/">Courses</a>
+        <a class="tab" data-tab="tutor" href="#/tutor">Tutor</a>
+        <a class="tab" data-tab="history" href="#/history">History</a>
       </nav>
       <div class="account"><span id="studentName"></span><button id="logout" class="auth-link">Sign out</button></div>
     </header>
     <main class="content">
-      <div class="subjects" id="subjects" role="group" aria-label="Subject">
-        <button data-subject="Mathematics">Mathematics</button>
-        <button data-subject="Science">Science</button>
-        <button data-subject="English">English</button>
-      </div>
+      <section id="learn"></section>
 
-      <section id="curriculum" class="panel">
-        <h2 id="courseName"></h2>
-        <p class="muted">Based on the Michigan Academic Standards</p>
-        <ol id="units"></ol>
-      </section>
-
-      <section id="tutor" class="panel tutor" hidden>
+      <section id="tutor" class="panel tutor narrow" hidden>
         <p id="topic" class="muted"></p>
         <div class="chat" id="chat" aria-live="polite"></div>
         <form class="composer" id="ask">
@@ -70,27 +59,7 @@
         <button id="newChat" class="auth-link" type="button">Start a new chat</button>
       </section>
 
-      <section id="practice" class="panel" hidden>
-        <div class="picker">
-          <label>Unit<select id="unit"></select></label>
-          <button id="generate" class="primary" type="button">Write 5 questions</button>
-        </div>
-        <p id="status" class="muted" role="status"></p>
-        <div id="quiz" hidden>
-          <small id="count" class="muted"></small>
-          <h2 id="prompt"></h2>
-          <div id="options"></div>
-          <div id="feedback" class="feedback" role="status" hidden></div>
-          <div class="actions">
-            <button id="hint" class="auth-link" type="button">Give me a hint</button>
-            <button id="askTutor" class="auth-link" type="button">Ask the tutor</button>
-            <button id="next" class="primary" type="button">Next question</button>
-          </div>
-          <p class="muted">Questions are written by AI and can be wrong. Check with your teacher if one looks off.</p>
-        </div>
-      </section>
-
-      <section id="history" class="panel" hidden></section>
+      <section id="history" class="panel narrow" hidden></section>
     </main>
   </div>
   <script type="module" src="app.js"></script>
